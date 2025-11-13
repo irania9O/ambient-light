@@ -1,0 +1,67 @@
+#include <WiFi.h>
+#include <DNSServer.h>
+#include <WebServer.h>
+
+#define LED_BUILTIN 2
+
+
+const char* ssid = "my esp32 ";
+const char* password = "12345678";
+
+const byte DNS_PORT = 53;
+
+
+DNSServer dnsServer;
+WebServer server(80);
+
+// IP ESP32
+IPAddress apIP(192,168,4,1);
+
+
+
+void handleRoot() {
+  server.send(200, "text/html", "<h1>Welcome Ali 👋</h1><p>این صفحه لاگین وای‌فای شماست</p>");
+}
+
+// این تابع برای Captive Portal ریدایرکت می‌کند
+void handleNotFound() {
+  server.sendHeader("Location", String("http://") + apIP.toString(), true);
+  server.send(302, "text/plain", "");
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+  pinMode(LED_BUILTIN, OUTPUT);
+
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(LED_BUILTIN, HIGH);
+    delay(300);
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(300);
+  }
+
+  // راه‌اندازی AP با IP ثابت
+  WiFi.softAP(ssid, password);
+  WiFi.softAPConfig(apIP, apIP, IPAddress(255,255,255,0));
+
+  Serial.print("Access Point started: ");
+  Serial.println(ssid);
+  Serial.print("IP Address: ");
+  Serial.println(apIP);
+
+  // DNS سرور برای هدایت تمام دامنه‌ها به ESP32
+  dnsServer.start(DNS_PORT, "*", apIP);
+
+  // مسیر وب
+  server.on("/", handleRoot);
+  server.onNotFound(handleNotFound);
+  server.begin();
+  Serial.println("Web server started, captive portal ready.");
+}
+
+void loop() {
+  dnsServer.processNextRequest();
+  server.handleClient();
+}
