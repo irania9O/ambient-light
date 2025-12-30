@@ -8,6 +8,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QColor
 from PyQt6.QtCore import Qt, QTimer
 
+from screenCapture import ScreenCapturer
+
 LED_DEVICE_URL = "http://192.168.4.1/setsequence"
 BRIGHTNESS_URL = "http://192.168.4.1/setbrightness"
 TIMEOUT = 0.5  
@@ -16,15 +18,20 @@ class LEDColorPicker(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("LED Color Picker - Edge LEDs")
+        self.smooth_factor = 0.59
+        # self.top_count, ok1 = QInputDialog.getInt(self, "LED بالا", "چند LED در لبه بالا دارید؟", min=0)
+        # if not ok1: sys.exit()
+        # self.bottom_count, ok2 = QInputDialog.getInt(self, "LED پایین", "چند LED در لبه پایین دارید؟", min=0)
+        # if not ok2: sys.exit()
+        # self.left_count, ok3 = QInputDialog.getInt(self, "LED چپ", "چند LED در لبه چپ دارید؟", min=0)
+        # if not ok3: sys.exit()
+        # self.right_count, ok4 = QInputDialog.getInt(self, "LED راست", "چند LED در لبه راست دارید؟", min=0)
+        # if not ok4: sys.exit()
 
-        self.top_count, ok1 = QInputDialog.getInt(self, "LED بالا", "چند LED در لبه بالا دارید؟", min=0)
-        if not ok1: sys.exit()
-        self.bottom_count, ok2 = QInputDialog.getInt(self, "LED پایین", "چند LED در لبه پایین دارید؟", min=0)
-        if not ok2: sys.exit()
-        self.left_count, ok3 = QInputDialog.getInt(self, "LED چپ", "چند LED در لبه چپ دارید؟", min=0)
-        if not ok3: sys.exit()
-        self.right_count, ok4 = QInputDialog.getInt(self, "LED راست", "چند LED در لبه راست دارید؟", min=0)
-        if not ok4: sys.exit()
+        self.top_count = 22
+        self.bottom_count = 1
+        self.left_count = 21
+        self.right_count = 14
 
         self.led_counts = {
             "بالا": self.top_count,
@@ -92,6 +99,10 @@ class LEDColorPicker(QWidget):
         send_btn = QPushButton("ارسال رنگ‌ها به LED")
         send_btn.clicked.connect(self.send_colors)
         main_layout.addWidget(send_btn)
+
+        anal_btn = QPushButton("start analyze")
+        anal_btn.clicked.connect(self.start_analyze)
+        main_layout.addWidget(anal_btn)
 
         self.setLayout(main_layout)
 
@@ -183,6 +194,44 @@ class LEDColorPicker(QWidget):
                 self.show_toast(f"خطا در ارسال رنگ‌ها: {response.status_code}")
         except Exception as e:
             self.show_toast(f"اتصال به دستگاه LED ممکن نیست")
+    
+    def update_from_screen(self):
+        target_colors = self.screen_capturer.capture()
+
+        for i, (tr, tg, tb) in enumerate(target_colors):
+            current = self.led_colors[i]
+
+            cr = current.red()
+            cg = current.green()
+            cb = current.blue()
+
+            r = cr + (tr - cr) * self.smooth_factor
+            g = cg + (tg - cg) * self.smooth_factor
+            b = cb + (tb - cb) * self.smooth_factor
+
+            color = QColor(int(r), int(g), int(b))
+            self.led_colors[i] = color
+            self.color_boxes[i].setStyleSheet(f"background-color: {color.name()}")
+
+        self.send_colors()
+
+
+    def start_analyze(self):
+        self.screen_capturer = ScreenCapturer(
+            self.top_count,
+            self.bottom_count,
+            self.left_count,
+            self.right_count
+        )
+
+        self.analyze_timer = QTimer(self)
+        self.analyze_timer.timeout.connect(self.update_from_screen)
+        self.analyze_timer.start(30)  # ~33 FPS
+
+
+
+
+
 
 
 if __name__ == "__main__":
