@@ -74,8 +74,8 @@ class LEDColorPicker(QWidget):
 
         self.top_count = 22
         self.bottom_count = 8
-        self.left_count = 14
-        self.right_count = 14
+        self.left_count = 15
+        self.right_count = 15
 
         self.led_counts = {
             "bottom": self.bottom_count,
@@ -288,7 +288,7 @@ class LEDColorPicker(QWidget):
 
         self.analyze_timer = QTimer(self)
         self.analyze_timer.timeout.connect(self.update_from_screen)
-        self.analyze_timer.start(30)  # ~33 FPS
+        self.analyze_timer.start(120)  # ~33 FPS
 
     def stop_analyze(self):
         self.mode.setText("Manual Mode")

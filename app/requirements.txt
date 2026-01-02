@@ -6,3 +6,5 @@ PyQt6-Qt6==6.10.0
 PyQt6_sip==13.10.2
 requests==2.32.5
 urllib3==2.5.0
+mss==10.1.0
+numpy==2.4.0
