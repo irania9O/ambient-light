@@ -1,7 +1,7 @@
 import mss
 import numpy as np
 
-BORDER = 50
+BORDER = 200
 
 class ScreenCapturer:
 
@@ -29,10 +29,10 @@ class ScreenCapturer:
             }
 
             colors = []
+            colors += self._split_horizontal(frames["bottom"], self.bottom_count, reverse=True)
             colors += self._split_vertical(frames["right"], self.right_count, reverse=True)
             colors += self._split_horizontal(frames["top"], self.top_count, reverse=True)
             colors += self._split_vertical(frames["left"], self.left_count)
-            colors += self._split_horizontal(frames["bottom"], self.bottom_count, reverse=True)
 
             return colors 
 

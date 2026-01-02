@@ -17,27 +17,71 @@ TIMEOUT = 0.5
 class LEDColorPicker(QWidget):
     def __init__(self):
         super().__init__()
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #121212;
+                color: #E0E0E0;
+                font-family: Segoe UI;
+                font-size: 13px;
+            }
+        """)
+
+        self.setStyleSheet("""
+            QWidget {
+                background-color: #121212;
+                color: #E0E0E0;
+                font-family: Segoe UI;
+            }
+
+            QPushButton {
+                background-color: #2D2D2D;
+                color: white;
+                border-radius: 6px;
+                padding: 6px 10px;
+            }
+
+            QPushButton:hover {
+                background-color: #3A3A3A;
+            }
+
+            QPushButton:pressed {
+                background-color: #0078D7;
+            }
+
+            QGroupBox {
+                border: 1px solid #333;
+                border-radius: 6px;
+                margin-top: 6px;
+            }
+
+            QScrollArea {
+                border: none;
+            }
+
+        """)
+
+
         self.setWindowTitle("LED Color Picker - Edge LEDs")
-        self.smooth_factor = 0.59
-        # self.top_count, ok1 = QInputDialog.getInt(self, "LED بالا", "چند LED در لبه بالا دارید؟", min=0)
+        self.smooth_factor = 1
+        # self.top_count, ok1 = QInputDialog.getInt(self, "Top LEDs", "How many LEDs are on the top edge?", min=0)
         # if not ok1: sys.exit()
-        # self.bottom_count, ok2 = QInputDialog.getInt(self, "LED پایین", "چند LED در لبه پایین دارید؟", min=0)
+        # self.bottom_count, ok2 = QInputDialog.getInt(self, "Bottom LEDs", "How many LEDs are on the bottom edge?", min=0)
         # if not ok2: sys.exit()
-        # self.left_count, ok3 = QInputDialog.getInt(self, "LED چپ", "چند LED در لبه چپ دارید؟", min=0)
+        # self.left_count, ok3 = QInputDialog.getInt(self, "Left LEDs", "How many LEDs are on the left edge?", min=0)
         # if not ok3: sys.exit()
-        # self.right_count, ok4 = QInputDialog.getInt(self, "LED راست", "چند LED در لبه راست دارید؟", min=0)
+        # self.right_count, ok4 = QInputDialog.getInt(self, "Right LEDs", "How many LEDs are on the right edge?", min=0)
         # if not ok4: sys.exit()
 
         self.top_count = 22
-        self.bottom_count = 1
-        self.left_count = 21
+        self.bottom_count = 8
+        self.left_count = 14
         self.right_count = 14
 
         self.led_counts = {
-            "بالا": self.top_count,
-            "پایین": self.bottom_count,
-            "چپ": self.left_count,
-            "راست": self.right_count
+            "bottom": self.bottom_count,
+            "right": self.right_count,
+            "top": self.top_count,
+            "left": self.left_count,
         }
 
         self.led_colors = []
@@ -48,6 +92,16 @@ class LEDColorPicker(QWidget):
 
         self.edge_indices = {}
         current_index = 0
+
+        self.mode = QLabel("Manual Mode")
+        self.mode.setStyleSheet("""
+            color: Blue;
+            font-size: 18px;
+            font-weight: bold;
+        """)
+
+        main_layout.addWidget(self.mode)
+
 
         for edge, count in self.led_counts.items():
             if count == 0:
@@ -76,7 +130,7 @@ class LEDColorPicker(QWidget):
             end_index = current_index - 1
             self.edge_indices[edge] = (start_index, end_index)
 
-            edge_color_btn = QPushButton(f"انتخاب رنگ برای همه LED های {edge}")
+            edge_color_btn = QPushButton(f"Assign Colors for {edge}")
             edge_color_btn.clicked.connect(lambda _, e=edge: self.set_edge_color(e))
             h_layout.addWidget(edge_color_btn)
 
@@ -88,21 +142,27 @@ class LEDColorPicker(QWidget):
             scroll.setFixedHeight(80)
             main_layout.addWidget(scroll)
 
-        random_btn = QPushButton("رنگ تصادفی برای همه LED ها")
+
+        random_btn = QPushButton("Assign Random Colors")
         random_btn.clicked.connect(self.random_colors)
         main_layout.addWidget(random_btn)
 
-        brightness_btn = QPushButton("تنظیم روشنایی (۱ تا ۱۰۰)")
+        brightness_btn = QPushButton("Adjust Brightness (1 to 100)")
         brightness_btn.clicked.connect(self.set_brightness)
         main_layout.addWidget(brightness_btn)
 
-        send_btn = QPushButton("ارسال رنگ‌ها به LED")
+        send_btn = QPushButton("Send Colors To LED")
         send_btn.clicked.connect(self.send_colors)
         main_layout.addWidget(send_btn)
 
-        anal_btn = QPushButton("start analyze")
+        anal_btn = QPushButton("Start Analyze")
         anal_btn.clicked.connect(self.start_analyze)
         main_layout.addWidget(anal_btn)
+
+        stop_btn = QPushButton("Stop Analyze")
+        stop_btn.clicked.connect(self.stop_analyze)
+        main_layout.addWidget(stop_btn)
+
 
         self.setLayout(main_layout)
 
@@ -157,7 +217,7 @@ class LEDColorPicker(QWidget):
 
     def set_brightness(self):
         value, ok = QInputDialog.getInt(
-            self, "روشنایی", "مقدار روشنایی (۱ تا ۱۰۰):",
+            self, "Brightness", "Brightness value (1 to 100):",
             value=self.brightness, min=1, max=100
         )
         if ok:
@@ -170,11 +230,11 @@ class LEDColorPicker(QWidget):
                     timeout=TIMEOUT
                 )
                 if response.status_code == 200:
-                    self.show_toast(f"روشنایی با موفقیت تنظیم شد روی {self.brightness}")
+                    self.show_toast(f"Assigned Brightness: {self.brightness}")
                 else:
-                    self.show_toast(f"خطا در تنظیم روشنایی: {response.status_code}")
+                    self.show_toast(f"Error Assigning Brightness: {response.status_code}")
             except Exception as e:
-                self.show_toast(f"اتصال به دستگاه LED ممکن نیست")
+                self.show_toast(f"Failed To Connect To Device")
 
     def send_colors(self):
         sequence = [
@@ -189,11 +249,11 @@ class LEDColorPicker(QWidget):
                 timeout=TIMEOUT
             )
             if response.status_code == 200:
-                self.show_toast("رنگ‌ها با موفقیت ارسال شدند!")
+                self.show_toast("Colors were sent successfully!")
             else:
-                self.show_toast(f"خطا در ارسال رنگ‌ها: {response.status_code}")
+                self.show_toast(f"Error sending colors: {response.status_code}")
         except Exception as e:
-            self.show_toast(f"اتصال به دستگاه LED ممکن نیست")
+            self.show_toast(f"Cannot connect to LED device")
     
     def update_from_screen(self):
         target_colors = self.screen_capturer.capture()
@@ -217,6 +277,8 @@ class LEDColorPicker(QWidget):
 
 
     def start_analyze(self):
+        self.mode.setText("Analyze Mode")
+
         self.screen_capturer = ScreenCapturer(
             self.top_count,
             self.bottom_count,
@@ -228,8 +290,12 @@ class LEDColorPicker(QWidget):
         self.analyze_timer.timeout.connect(self.update_from_screen)
         self.analyze_timer.start(30)  # ~33 FPS
 
+    def stop_analyze(self):
+        self.mode.setText("Manual Mode")
 
-
+        if hasattr(self, "analyze_timer") and self.analyze_timer.isActive():
+            self.analyze_timer.stop()
+            self.show_toast("Analyze stopped")
 
 
 

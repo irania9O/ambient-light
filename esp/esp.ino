@@ -40,7 +40,7 @@ void showSequence(JsonArray sequence) {
 
   for (JsonArray color : sequence) {
     if (index >= NUM_LEDS) break;
-
+2
     leds[index].r = color[0];
     leds[index].g = color[1];
     leds[index].b = color[2];
