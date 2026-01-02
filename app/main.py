@@ -1,3 +1,4 @@
+import json
 import sys
 import random
 import requests
@@ -7,12 +8,10 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtGui import QColor
 from PyQt6.QtCore import Qt, QTimer
+import paho.mqtt.publish as publish
 
 from screenCapture import ScreenCapturer
 
-LED_DEVICE_URL = "http://192.168.4.1/setsequence"
-BRIGHTNESS_URL = "http://192.168.4.1/setbrightness"
-TIMEOUT = 0.5  
 
 class LEDColorPicker(QWidget):
     def __init__(self):
@@ -147,10 +146,6 @@ class LEDColorPicker(QWidget):
         random_btn.clicked.connect(self.random_colors)
         main_layout.addWidget(random_btn)
 
-        brightness_btn = QPushButton("Adjust Brightness (1 to 100)")
-        brightness_btn.clicked.connect(self.set_brightness)
-        main_layout.addWidget(brightness_btn)
-
         send_btn = QPushButton("Send Colors To LED")
         send_btn.clicked.connect(self.send_colors)
         main_layout.addWidget(send_btn)
@@ -215,46 +210,21 @@ class LEDColorPicker(QWidget):
             self.color_boxes[i].setStyleSheet(f"background-color: {color.name()}")
         self.send_colors()
 
-    def set_brightness(self):
-        value, ok = QInputDialog.getInt(
-            self, "Brightness", "Brightness value (1 to 100):",
-            value=self.brightness, min=1, max=100
-        )
-        if ok:
-            self.brightness = value
-            try:
-                response = requests.post(
-                    BRIGHTNESS_URL,
-                    json={"brightness": self.brightness},
-                    headers={"Content-Type": "application/json"},
-                    timeout=TIMEOUT
-                )
-                if response.status_code == 200:
-                    self.show_toast(f"Assigned Brightness: {self.brightness}")
-                else:
-                    self.show_toast(f"Error Assigning Brightness: {response.status_code}")
-            except Exception as e:
-                self.show_toast(f"Failed To Connect To Device")
 
     def send_colors(self):
         sequence = [
             [c.red(), c.green(), c.blue()]
             for c in self.led_colors
         ]
-        try:
-            response = requests.post(
-                LED_DEVICE_URL,
-                json={"sequence": sequence},
-                headers={"Content-Type": "application/json"},
-                timeout=TIMEOUT
-            )
-            if response.status_code == 200:
-                self.show_toast("Colors were sent successfully!")
-            else:
-                self.show_toast(f"Error sending colors: {response.status_code}")
-        except Exception as e:
-            self.show_toast(f"Cannot connect to LED device")
-    
+        
+        publish.single(
+            "esp32/color",
+            str(sequence),
+            qos=0,
+            hostname="broker.mqtt.cool",
+            port=1883,
+        )
+
     def update_from_screen(self):
         target_colors = self.screen_capturer.capture()
 
@@ -288,7 +258,7 @@ class LEDColorPicker(QWidget):
 
         self.analyze_timer = QTimer(self)
         self.analyze_timer.timeout.connect(self.update_from_screen)
-        self.analyze_timer.start(120)  # ~33 FPS
+        self.analyze_timer.start(30)  # ~33 FPS
 
     def stop_analyze(self):
         self.mode.setText("Manual Mode")
